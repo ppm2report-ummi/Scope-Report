@@ -683,34 +683,40 @@ details summary{cursor:pointer;font-weight:500}
     const sign = () => { if (!imgs.sign) return; const sw = imgs.signW || 152, sh = imgs.signH || 141, q = Math.min(120 / sw, 76 / sh); pic(imgs.sign, 'PNG', 4, y + 2 * k, sw * q, sh * q); };
 
     if (isQc) {
-      const BOTTOM = PH - 0.55 * 72, need = h => { if (y + h > BOTTOM) { doc.addPage(); y = TOP; } };
-      const say = (t, o) => { const ls = wrap(t, WIDE, o && o.bold, o && o.size).length; need(ls * LH); y += text(t, 0, WIDE, o) + 3 * k; };
-      const pairLine = (a, b) => { need(LH); doc.setFont('Carlito', 'bold'); doc.setFontSize(11 * k); const w = doc.getTextWidth(a + ' ') / 0.75 / k + 2; text(a, 0, WIDE, { bold: true }); y += Math.max(LH, text(b || '', w, WIDE - w)) + 3 * k; };
-      const table = list => {
-        const a = WIDE * 0.38, b = WIDE * 0.22, c = WIDE - a - b;
-        need((list.length + 1) * 17 * k);
-        rowOf([['Inspection points', 0, a, HD], ['Condition', a, b, HD], ['Remarks', a + b, c, HD]], 16);
-        list.forEach(p => rowOf([[p.point, 0, a], [p.condition, a, b, C], [p.remarks, a + b, c]], 16)); y += 8 * k;
+      const L = 72, CW = 451, FS = 11;
+      const t = (str, x, yy, o) => { o = o || {}; doc.setFont('Carlito', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size || FS); doc.setTextColor('#000000');
+        const w = doc.getTextWidth(str), x0 = o.center ? x - w / 2 : x;
+        if (o.hi) { doc.setFillColor('#d3d3d3'); doc.rect(x0, yy - 10, w, 13.5, 'F'); }
+        doc.text(str, x0, yy);
+        if (o.u) { doc.setDrawColor('#000000'); doc.setLineWidth(0.7); doc.line(x0, yy + 1.8, x0 + w, yy + 1.8); }
+        return w; };
+      const cw = [155, 92, 204];
+      const table = blank => {
+        [['Inspection points', 'Condition', 'Remarks'], ...(r.qcPoints || []).map(p => blank ? [p.point, '', ''] : [p.point, p.condition, p.remarks])].forEach((cells, n) => {
+          doc.setFont('Carlito', n ? 'normal' : 'bold'); doc.setFontSize(FS);
+          const ls = cells.map((c, i) => doc.splitTextToSize(String(c || ''), cw[i] - 8)), h = Math.max(...ls.map(l => l.length)) * 13.5 + 1.5;
+          let x = L; ls.forEach((l, i) => { doc.setDrawColor('#000000'); doc.setLineWidth(0.6); doc.rect(x, y, cw[i], h); l.forEach((v, j) => t(v, x + 4, y + 10.5 + j * 13.5, { bold: !n })); x += cw[i]; });
+          y += h; });
       };
-      say('KARL STORZ HOPKINS RIGID TELESCOPE', { ...CB, size: 14 });
-      say('INSPECTION CHECKLIST (only applicable to Karl Storz HOPKINS Rigid Telescope)', CB);
-      if (imgs.diagram) { pic(imgs.diagram, 'JPEG', (WIDE - 520) / 2, y, 520, 312); y += W(312) + 8 * k; }
-      pairLine('Model No:', r.modelNo); pairLine('Serial No:', r.serial); pairLine('1st Checked:', r.dateText); y += 4 * k;
-      table(r.qcPoints || []);
-      say('Checked with Camera System:', { bold: true }); lines(r.camera).forEach(l => say(l));
-      pairLine('Condition of telescope:', (r.overall || '') + (r.overallNote ? ' (' + r.overallNote + ')' : '')); y += 8 * k;
-      need(((r.qcPoints || []).length + 6) * 17 * k);
-      say('2nd Checked:', { bold: true }); table((r.qcPoints || []).map(p => ({ point: p.point, condition: '', remarks: '' })));
-      say('Checked with Camera System:', { bold: true }); y += LH; pairLine('Condition of telescope:', ''); y += 8 * k;
-      for (let i = 0; i < photos.length; i += 2) {
-        const pair = photos.slice(i, i + 2), z = shotSize(pair, 225), px = Math.max(...z.map(q => q.h)), one = pair.length === 1;
-        const spots = pair.map((p, j) => one ? [220, 393] : j ? [LEFT, WIDE - LEFT] : [0, LEFT]), caps = pair.map((p, j) => 'Picture ' + (i + j + 1) + (p.caption ? ': ' + p.caption : ''));
-        const ch = Math.max(...caps.map((t, j) => wrap(t, spots[j][1], true).length)) * LH + 4 * k; need(W(px) + ch + 20 * k);
-        pair.forEach((p, j) => pic(p.bytes, 'JPEG', spots[j][0] + (spots[j][1] - z[j].w) / 2, y + W((px - z[j].h) / 2), z[j].w, z[j].h));
-        y += W(px) + 6 * k; caps.forEach((t, j) => caption(t, spots[j][0], spots[j][1], ch)); y += ch + 12 * k;
-      }
-      need(62 * k + LH); if (imgs.sign) { sign(); y += 62 * k; }
-      pairLine('Checked by:', (r.preparedName || PREPARED_NAME) + ', ' + (r.preparedTitle || PREPARED_TITLE));
+      const camera = () => { t('Checked with Camera System:', L, y, { bold: true, u: true }); lines(r.camera).forEach(l => { y += 14; t(l, L, y); }); y += 28; };
+      const C0 = PW / 2;
+      y = 84; t('KARL STORZ HOPKINS RIGID TELESCOPE', C0, y, { bold: true, size: 14, center: true });
+      if (imgs.diagram) doc.addImage(imgs.diagram, 'JPEG', C0 - 156, 104, 312, 188);
+      y = 325; t('INSPECTION CHECKLIST', C0, y, { bold: true, size: 14, center: true });
+      y += 15; t('(only applicable to Karl Storz HOPKINS Rigid Telescope)', C0, y, { center: true });
+      y += 28; t('Model No: ' + (r.modelNo || ''), C0, y, { bold: true, center: true });
+      y += 13; t('Serial No: ' + (r.serial || ''), C0, y, { bold: true, center: true });
+      y += 29; t('1st Checked: ' + (r.dateText || ''), L, y, { bold: true, hi: true });
+      y += 4; table(); y += 25; camera();
+      const w = t('Condition of telescope:', L, y, { bold: true, u: true }); t(conditionNote(r), L + w, y); y += 5;
+      photos.forEach((p, i) => {
+        const j = i % 2, q = Math.min(205 / p.w, 205 / p.h), pw = p.w * q, ph = p.h * q;
+        if (!j && y + 205 > PH - 2) { doc.addPage(); y = 60; }
+        doc.addImage(p.bytes, 'JPEG', j ? L + CW - pw : L, y, pw, ph);
+        if (j || i === photos.length - 1) y += 212;
+      });
+      doc.addPage(); y = 84; t('2nd Checked:', L, y, { bold: true, hi: true }); y += 4; table(true); y += 25; t('Checked with Camera System:', L, y, { bold: true, u: true }); y += 56; t('Condition of telescope:', L, y, { bold: true, u: true });
+      return doc.output('arraybuffer');
     } else {
       const logo = () => pic(imgs.logo, 'PNG', WIDE - 290, y + 3 * k, 288, 70);
       const ref = r.ref || 'KS/R____/2026';
@@ -759,48 +765,38 @@ details summary{cursor:pointer;font-weight:500}
   }
 
   async function docxFile(r, imgs, D) {
-    const { Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle } = D;
+    const { Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, TableLayoutType } = D;
     const T = (t, o) => new TextRun({ text: String(t == null ? '' : t), font: 'Calibri', size: 22, ...(o || {}) });
-    const P = (runs, o) => new Paragraph({ children: Array.isArray(runs) ? runs : [runs], spacing: { after: 80 }, ...(o || {}) });
-    const cell = (t, o) => new TableCell({ children: [P(T(t, o && o.bold ? { bold: true } : {}))], width: { size: (o && o.w) || 33, type: WidthType.PERCENTAGE },
-      shading: o && o.head ? { fill: 'E7E4F2' } : undefined });
-    const table = rows => new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
-      new TableRow({ children: [cell('Inspection points', { bold: true, head: true, w: 38 }), cell('Condition', { bold: true, head: true, w: 22 }), cell('Remarks', { bold: true, head: true, w: 40 })] }),
-      ...rows.map(p => new TableRow({ children: [cell(p.point, { w: 38 }), cell(p.condition, { w: 22 }), cell(p.remarks, { w: 40 })] }))
-    ] });
-    const kids = [];
-    kids.push(P(T('KARL STORZ HOPKINS RIGID TELESCOPE', { bold: true, size: 28 }), { alignment: AlignmentType.CENTER }));
-    kids.push(P(T('INSPECTION CHECKLIST (only applicable to Karl Storz HOPKINS Rigid Telescope)', { bold: true }), { alignment: AlignmentType.CENTER }));
-    if (imgs.diagramBytes) kids.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ type: 'jpg', data: imgs.diagramBytes, transformation: { width: 520, height: 312 } })] }));
-    kids.push(P([T('Model No: ', { bold: true }), T(r.modelNo || '')]));
-    kids.push(P([T('Serial No: ', { bold: true }), T(r.serial || '')]));
-    kids.push(P([T('1st Checked: ', { bold: true }), T(r.dateText || '')]));
-    kids.push(table(r.qcPoints || []));
-    kids.push(P(T('')));
-    kids.push(P(T('Checked with Camera System:', { bold: true })));
-    lines(r.camera).forEach(l => kids.push(P(T(l))));
-    kids.push(P([T('Condition of telescope: ', { bold: true }), T(r.overall || ''), T(r.overallNote ? ' (' + r.overallNote + ')' : '')]));
-    kids.push(P(T('')));
-    kids.push(P([T('2nd Checked: ', { bold: true }), T('')]));
-    kids.push(table((r.qcPoints || []).map(p => ({ point: p.point, condition: '', remarks: '' }))));
-    kids.push(P(T('')));
-    kids.push(P(T('Checked with Camera System:', { bold: true })));
-    kids.push(P(T('')));
-    kids.push(P([T('Condition of telescope: ', { bold: true })]));
-    (imgs.photos || []).forEach((p, i) => {
-      const scale = Math.min(300 / p.w, 220 / p.h);
-      kids.push(new Paragraph({ keepNext: true, children: [new ImageRun({ type: p.ext === 'png' ? 'png' : 'jpg', data: p.bytes, transformation: { width: Math.round(p.w * scale), height: Math.round(p.h * scale) } })] }));
-      kids.push(P(T('Picture ' + (i + 1) + (p.caption ? ': ' + p.caption : ''), { italics: true })));
-    });
-    kids.push(P(T('')));
-    if (imgs.signBytes) {
-      const sw = imgs.signW || 152, sh = imgs.signH || 141, sc = Math.min(110 / sw, 60 / sh);
-      kids.push(new Paragraph({ children: [new ImageRun({ type: 'png', data: imgs.signBytes, transformation: { width: Math.round(sw * sc), height: Math.round(sh * sc) } })] }));
-    }
-    kids.push(P([T('Checked by: ', { bold: true }), T((r.preparedName || PREPARED_NAME) + ', ' + (r.preparedTitle || PREPARED_TITLE))]));
-    const doc = new Document({ sections: [{ properties: { page: { margin: { top: 720, bottom: 720, left: 900, right: 900 } } }, children: kids }] });
+    const P = (runs, o) => new Paragraph({ children: Array.isArray(runs) ? runs : [runs], spacing: { after: 0 }, ...(o || {}) });
+    const mid = { alignment: AlignmentType.CENTER }, gap = () => P(T(''));
+    const head = t => P(T(t, { bold: true, underline: {} }), { keepNext: true });
+    const checked = (n, sup, date) => P([T(n, { bold: true, highlight: 'lightGray' }), T(sup, { bold: true, superScript: true, highlight: 'lightGray' }), T(' Checked: ' + date, { bold: true, highlight: 'lightGray' })]);
+    const W = [3100, 1840, 4090];
+    const row = (vals, bold) => new TableRow({ children: vals.map((t, i) => new TableCell({ width: { size: W[i], type: WidthType.DXA }, margins: { left: 100, right: 100 }, children: [P(T(t, { bold }))] })) });
+    const table = blank => new Table({ width: { size: 9030, type: WidthType.DXA }, columnWidths: W, layout: TableLayoutType.FIXED,
+      rows: [row(['Inspection points', 'Condition', 'Remarks'], true), ...(r.qcPoints || []).map(p => row(blank ? [p.point, '', ''] : [p.point, p.condition, p.remarks]))] });
+    const camera = () => [head('Checked with Camera System:'), ...lines(r.camera).map(l => P(T(l)))];
+    const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bare = { top: none, bottom: none, left: none, right: none };
+    const pics = imgs.photos || [], grid = [];
+    for (let i = 0; i < pics.length; i += 2) grid.push(new TableRow({ cantSplit: true, children: [0, 1].map(j => {
+      const p = pics[i + j], q = p && Math.min(268 / p.w, 268 / p.h);
+      return new TableCell({ borders: bare, width: { size: 4515, type: WidthType.DXA }, margins: { left: 0, right: 0 },
+        children: [P(p ? new ImageRun({ type: p.ext === 'png' ? 'png' : 'jpg', data: p.bytes, transformation: { width: Math.round(p.w * q), height: Math.round(p.h * q) } }) : T(''), { alignment: j ? AlignmentType.RIGHT : AlignmentType.LEFT })] });
+    }) }));
+    const kids = [P(T('KARL STORZ HOPKINS RIGID TELESCOPE', { bold: true, size: 28 }), mid), gap()];
+    if (imgs.diagramBytes) kids.push(P(new ImageRun({ type: 'jpg', data: imgs.diagramBytes, transformation: { width: 416, height: 250 } }), mid));
+    kids.push(gap(), P(T('INSPECTION CHECKLIST', { bold: true, size: 28 }), mid), P(T('(only applicable to Karl Storz HOPKINS Rigid Telescope)'), mid), gap(),
+      P(T('Model No: ' + (r.modelNo || ''), { bold: true }), mid), P(T('Serial No: ' + (r.serial || ''), { bold: true }), mid), gap(),
+      checked('1', 'st', r.dateText || ''), table(), gap(), ...camera(), gap(),
+      P([T('Condition of telescope:', { bold: true, underline: {} }), T(conditionNote(r))], { keepNext: true }));
+    if (grid.length) kids.push(new Table({ width: { size: 9030, type: WidthType.DXA }, columnWidths: [4515, 4515], layout: TableLayoutType.FIXED,
+      borders: { ...bare, insideHorizontal: none, insideVertical: none }, rows: grid }));
+    kids.push(P([T('2', { bold: true, highlight: 'lightGray' }), T('nd', { bold: true, superScript: true, highlight: 'lightGray' }), T(' Checked:', { bold: true, highlight: 'lightGray' })], { pageBreakBefore: true }), table(true), gap(), head('Checked with Camera System:'), gap(), gap(), gap(), head('Condition of telescope:'));
+    const doc = new Document({ sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1300, bottom: 144, left: 1440, right: 1440 } } }, children: kids }] });
     return Packer.toBlob ? Packer.toBlob(doc) : Packer.toBuffer(doc);
   }
+  // nothing is written after "Condition of telescope:" unless there is something to report
+  function conditionNote(r) { const t = [r.overall === 'OK' ? '' : r.overall, r.overallNote].filter(Boolean).join(', '); return t ? ' ' + t : ''; }
 
   root.UmmiBuild = { xlsx, layout, pdf: pdfFile, docx: docxFile, PREPARED_NAME, PREPARED_TITLE };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -916,7 +912,7 @@ const RESULTS=['Pass','Fail','N/A','CHECK',''];
 const QC_COND=['Good','Sharp & Clear','Defect','CHECK',''];
 const QC_REMARK={'shaft':'No bent, No dented','object lens & eye piece lens':'No scratched, No corroded, No cracked','light transmission':'No broken fibers'};
 const qcDefault=pt=>({point:pt,condition:/^image$/i.test(pt.trim())?'Sharp & Clear':'Good',remarks:QC_REMARK[pt.trim().toLowerCase()]||''});
-const CAM_DEFAULT='Camera head TH121\nIMAGE1 S TC201\nIMAGE1 S 4U-LINK TC304';
+const CAM_DEFAULT='Camera head TH120\nIMAGE1 S TC201\nIMAGE1 S 4U-LINK TC304';
 
 let rows=[],hosps={},hospBase={},db=null,assets=null,sample=null,downloads=null,editing=null,vol=100,manualMin={re:'',qc:''};
 
@@ -979,13 +975,31 @@ $('nType').addEventListener('change',syncType);$('nItem').addEventListener('chan
 
 /* ---------- photos ---------- */
 let pkey=0;
+// finds the round scope picture on a black background; null when the photo is not one
+function scopeCircle(bmp,W,H){
+  const s=Math.min(1,600/Math.max(W,H)),w=Math.round(W*s),h=Math.round(H*s),c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,w,h);const d=g.getImageData(0,0,w,h).data;
+  const lit=(x,y)=>{const i=(y*w+x)*4;return Math.max(d[i],d[i+1],d[i+2])>28};
+  if([[2,2],[w-3,2],[2,h-3],[w-3,h-3]].filter(([x,y])=>!lit(x,y)).length<3)return null;
+  const cols=new Array(w).fill(0),rows=new Array(h).fill(0);let n=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(lit(x,y)){cols[x]++;rows[y]++;n++}
+  // thin rows and columns are camera text on the screen, not the circle
+  const span=a=>{const min=Math.max(...a)*.12;let best=[0,-1],from=-1;for(let i=0;i<=a.length;i++){if(a[i]>min){if(from<0)from=i}else if(from>=0){if(i-1-from>best[1]-best[0])best=[from,i-1];from=-1}}return best};
+  const [x1,x2]=span(cols),[y1,y2]=span(rows),bw=x2-x1+1,bh=y2-y1+1;
+  if(bw<w*.2||bw/bh<.85||bw/bh>1.18||n/(bw*bh)<.55||n/(bw*bh)>.9)return null;
+  return {x:(x1+x2+1)/2/s,y:(y1+y2+1)/2/s,d:(bw+bh)/2/s};
+}
 async function shrink(file){
   let bmp;
   try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
   catch(e){bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)})}
   const W=bmp.width||bmp.naturalWidth,H=bmp.height||bmp.naturalHeight,s=Math.min(1,1600/Math.max(W,H));
   const c=document.createElement('canvas');c.width=Math.round(W*s);c.height=Math.round(H*s);
-  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const o=scopeCircle(bmp,W,H),g=c.getContext('2d');
+  if(o){const side=Math.round(Math.min(1200,o.d));c.width=c.height=side;
+    g.fillStyle='#fff';g.fillRect(0,0,side,side);g.beginPath();g.arc(side/2,side/2,side/2-1,0,2*Math.PI);g.clip();
+    g.drawImage(bmp,o.x-o.d/2,o.y-o.d/2,o.d,o.d,0,0,side,side)}
+  else g.drawImage(bmp,0,0,c.width,c.height);
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));
   if(!blob)throw new Error('encode');
   return {blob,w:c.width,h:c.height};
@@ -1599,7 +1613,7 @@ async function download(asPdf){
     await loadScript('builders.js');
     const inc=rep.photos.filter(p=>p.include);
     const pics=[];for(const p of inc){const a=areaOf(p);pics.push({area:a&&{...a,bytes:a.src.startsWith('data:')?Uint8Array.from(atob(a.src.split(',')[1]),x=>x.charCodeAt(0)):await fileBytes(a.src)},bytes:await photoBytes(p),ext:'jpeg',w:p.w,h:p.h,caption:p.caption})}
-    let data,name;const signed=$('eSign').checked&&!$('eSign').disabled;const sig=signed?await urlToBytes(await Cloud.sign(engNow().sign)):null;
+    let data,name;const signed=!qc&&$('eSign').checked&&!$('eSign').disabled;const sig=signed?await urlToBytes(await Cloud.sign(engNow().sign)):null;
     const base=qc?`Telescope QC ${d.serial&&!/CHECK/.test(d.serial)?d.serial:''} ${d.hospital}`:[[/_/.test(d.ref)||!d.ref?'R report':/\/(R[^\/]+)\/\d{4}$/i.exec(d.ref.trim())?.[1].toUpperCase()||d.ref,hospOf(d.hospital)?.name||d.hospital].map(safeName).filter(Boolean).join('-'),d.catNo&&!/CHECK/.test(d.catNo)?safeName(`(${d.catNo})`):''].filter(Boolean).join(' ');
     if(asPdf){
       await loadScript('https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js');
@@ -1619,7 +1633,7 @@ async function download(asPdf){
       name=base+'.xlsx';
     }
     const pn=pics.length?`${pics.length} picture${pics.length>1?'s':''}`:'no pictures';
-    m.textContent=(signed?'Choose Save when asked. This file carries the signature of '+engNow().name:'Choose Save when asked. This file has no signature because the check box is not ticked')+` and ${pn}.`;
+    m.textContent=(qc?'Choose Save when asked. This file has no signature, like your sample,':signed?'Choose Save when asked. This file carries the signature of '+engNow().name:'Choose Save when asked. This file has no signature because the check box is not ticked')+` and ${pn}.`;
     if(!qc)saveHospital(d);
     await downloads.save({filename:name,data});
     m.textContent=`File saved with ${pn}. Open it, check it, `+(qc||asPdf?'':'add the reference number if still blank, ')+'then save it to the network folder as usual.'+(!pics.length&&rep.photos.length?' No photo was ticked to go in the report.':'');
@@ -1776,12 +1790,12 @@ function pvParts(d){
   const signed=$('eSign').checked&&!$('eSign').disabled&&!$('editor').hidden,sg=`<div class="sg">${signed?`<img alt="Signature of ${esc(engNow().name)}" src="${signSrc()}">`:'<span class="ph">Signature shows here after you tick the box</span>'}</div>`;
   if(d.kind==='qc'){
     const tb=(l,c)=>`<table><colgroup><col style="width:38%"><col style="width:22%"><col></colgroup><tr><th>Inspection points</th><th>Condition</th><th>Remarks</th></tr>${l.map(p=>`<tr><td>${esc(p.point)}</td><td>${c?chk(p.condition):''}</td><td>${c?chk(p.remarks):''}</td></tr>`).join('')}</table>`;
-    return {head:`<p class="mid" style="font-size:18px">KARL STORZ HOPKINS RIGID TELESCOPE</p><p class="mid">INSPECTION CHECKLIST (only applicable to Karl Storz HOPKINS Rigid Telescope)</p><img alt="" src="${FILE['diagram.jpg']}" style="display:block;width:520px;margin:8px auto">`,
+    return {head:`<p class="mid" style="font-size:18px">KARL STORZ HOPKINS RIGID TELESCOPE</p><img alt="" src="${FILE['diagram.jpg']}" style="display:block;width:520px;margin:8px auto"><p class="mid" style="font-size:18px">INSPECTION CHECKLIST</p><p style="text-align:center">(only applicable to Karl Storz HOPKINS Rigid Telescope)</p>`,
       item:`<p><b>Model No:</b> ${val(d.modelNo,'model number')}</p><p><b>Serial No:</b> ${val(d.serial,'serial number')}</p><p><b>1st Checked:</b> ${val(d.dateText,'date')}</p>`,
       points:tb(d.qcPoints,true),
-      remarks:`<h4>Checked with Camera System:</h4><p>${val(d.camera)}</p><p><b>Condition of telescope:</b> ${val(d.overall)}${d.overallNote?' ('+chk(d.overallNote)+')':''}</p><h4>2nd Checked:</h4>${tb(d.qcPoints,false)}<h4>Checked with Camera System:</h4><p></p><p><b>Condition of telescope:</b></p>`,
-      photos:shots?`<div class="shots">${shots}</div>`:'',
-      sign:sg+`<p><b>Checked by:</b> ${esc(engNow().name+', '+titleNow())}</p>`};
+      remarks:`<h4>Checked with Camera System:</h4><p>${val(d.camera)}</p><p><b><u>Condition of telescope:</u></b> ${d.overall==='OK'?'':val(d.overall)}${d.overallNote?' '+chk(d.overallNote):''}</p>${shots?`<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px">${rep.photos.filter(p=>p.include).map(p=>`<img alt="" src="${esc(p.url)}" style="width:48%;object-fit:contain">`).join('')}</div>`:''}<h4>2nd Checked:</h4>${tb(d.qcPoints,false)}<h4>Checked with Camera System:</h4><p></p><p><b>Condition of telescope:</b></p>`,
+      photos:'',
+      sign:''};
   }
   const inc=rep.photos.filter(p=>p.include).map(p=>({...p,area:areaOf(p)})),plan=window.UmmiBuild?.layout(d,inc),pairs={};
   const brk=id=>{const b=plan?.blocks.find(x=>x.id===id);return b?.newPage?`<div class="pgap">Page ${b.page}</div><div class="again"><b>Our Reference No. : ${chk(d.ref||'KS/R____/2026')}</b><img class="lg" alt="" src="${FILE['logo.png']}"></div>`:''};
