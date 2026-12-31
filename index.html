@@ -266,7 +266,7 @@ details summary{cursor:pointer;font-weight:500}
   <div class="card">
    <h3><span class="stepno">1</span>What is this report?</h3>
    <div class="grid" style="margin-top:12px">
-    <label>Report type<select id="nType"><option value="re">R&amp;E report (Excel)</option><option value="qc">Telescope quality check (Word)</option></select></label>
+    <label>Report type<select id="nType"><option value="qc">Telescope quality check (Word)</option></select></label>
     <label class="re">Item<select id="nItem"><option>Rigid telescope</option><option>Flexible scope</option><option>Fibre scope</option><option>Unit</option><option>Instrument</option></select></label>
     <label>Hospital<input id="nHosp" maxlength="120" placeholder="Type or pick, for example KPJ" autocomplete="off"></label>
     <label class="wide re">Problem reported by the customer<textarea id="nProb" maxlength="1500" placeholder="For example: Image blur, light very dim"></textarea></label>
@@ -440,7 +440,7 @@ details summary{cursor:pointer;font-weight:500}
    <form id="f" autocomplete="off">
     <label>Date<input id="fDate" type="date" required></label>
     <label>Reference no<input id="fRef" placeholder="KS/R0000/2026" maxlength="40"></label>
-    <label>Report type<select id="fType"><option>R&amp;E report</option><option>Telescope quality check</option></select></label>
+    <label>Report type<select id="fType"><option>Telescope quality check</option><option>R&amp;E report</option></select></label>
     <label>Item<select id="fItem"><option>Rigid telescope</option><option>Flexible scope</option><option>Fibre scope</option><option>Unit</option><option>Instrument</option></select></label>
     <label>Hospital<input id="fHosp" maxlength="120" placeholder="Hospital name"></label>
     <label>Engineer<input id="fEng" maxlength="60" placeholder="Engineer name" list="engList"><datalist id="engList"></datalist></label>
@@ -1375,6 +1375,7 @@ function resetEditor(){
 /* ---------- open a saved app report ---------- */
 function openReport(r){
   resetEditor();const d=r.draft||{};
+  if(d.kind&&d.kind!=='qc'){alert('The R&E template was removed, so this old report cannot be opened here.');return}
   rep.id=r.id;rep.type=d.kind==='qc'?'qc':'re';rep.item=r.item||'Rigid telescope';rep.aiNote=r.aiNote||'';
   $('nType').value=rep.type;if(rep.type==='re')$('nItem').value=rep.item;$('nHosp').value=d.hospital||'';$('nProb').value=d.problem||'';
   rep.photos=(r.photos||[]).map((p,i)=>({...p,pic:r.pics?.[i]})).filter(p=>p.pic).map(p=>({key:++pkey,blob:p.pic,url:URL.createObjectURL(p.pic),w:p.w,h:p.h,caption:p.caption||'',include:p.include!==false,label:!!p.label,part:p.part||0,angle:/^\d+(\/\d+){1,3}$/.test(p.angle)?p.angle:'',assetId:p.id}));
