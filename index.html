@@ -997,12 +997,28 @@ async function shrink(file){
   const c=document.createElement('canvas');c.width=Math.round(W*s);c.height=Math.round(H*s);
   const o=scopeCircle(bmp,W,H),g=c.getContext('2d');
   if(o){const side=Math.round(Math.min(1200,o.d));c.width=c.height=side;
-    g.fillStyle='#fff';g.fillRect(0,0,side,side);g.beginPath();g.arc(side/2,side/2,side/2-1,0,2*Math.PI);g.clip();
+    g.fillStyle='#000';g.fillRect(0,0,side,side);g.beginPath();g.arc(side/2,side/2,side/2-1,0,2*Math.PI);g.clip();
     g.drawImage(bmp,o.x-o.d/2,o.y-o.d/2,o.d,o.d,0,0,side,side)}
   else g.drawImage(bmp,0,0,c.width,c.height);
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));
   if(!blob)throw new Error('encode');
   return {blob,w:c.width,h:c.height};
+}
+// file name: ModelNo_SerialNo_Date_anything.jpg
+function idFromName(name){const m=/([^_]+)_([^_]+)_(?:\d{4}-?\d{2}-?\d{2}|\d{2}-\d{2}-\d{4})(?=[_. ])/.exec(name||'');return m?{model:m[1].trim(),serial:m[2].trim()}:null}
+// fills Model no and Serial no from the first photo with such a name; anything typed by hand is kept
+function fillIds(){
+  if(rep.type!=='qc')return;
+  const p=rep.photos.find(x=>x.ids);if(!p)return;
+  const auto=rep.auto||{};
+  for(const [id,k] of [['qModel','model'],['qSer','serial']]){const el=$(id),v=el.value.trim();if(!v||/CHECK/.test(v)||v===auto[k])el.value=p.ids[k]}
+  rep.auto=p.ids;
+}
+function idMessage(){
+  const all=rep.photos.filter(x=>x.ids);if(!all.length||rep.type!=='qc')return '';
+  const a=all[0].ids;
+  if(all.some(x=>x.ids.model!==a.model||x.ids.serial!==a.serial))return 'Check your photos: the file names show different model or serial numbers.';
+  return `From the file name: Model no ${a.model}, Serial no ${a.serial}.`;
 }
 async function addFiles(list){
   const files=[...list].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));
@@ -1010,12 +1026,12 @@ async function addFiles(list){
   $('photoMsg').textContent='Reading photos...';
   let bad=0;
   for(const f of files){
-    try{const r=await shrink(f);rep.photos.push({key:++pkey,blob:r.blob,url:URL.createObjectURL(r.blob),w:r.w,h:r.h,caption:'',include:true,label:false,assetId:null});
+    try{const r=await shrink(f);rep.photos.push({key:++pkey,blob:r.blob,url:URL.createObjectURL(r.blob),w:r.w,h:r.h,caption:'',include:true,label:false,assetId:null,ids:idFromName(f.name)});
       if(!rep.started)rep.started=Date.now()}
     catch(e){bad++}
   }
-  $('photoMsg').textContent=bad?`${bad} photo${bad>1?'s':''} could not be read. Try taking it again, or save it as JPG first.`:'';
-  renderThumbs();dirty=true;
+  $('photoMsg').textContent=bad?`${bad} photo${bad>1?'s':''} could not be read. Try taking it again, or save it as JPG first.`:idMessage();
+  fillIds();sched();renderThumbs();dirty=true;
 }
 $('camIn').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
 $('pickIn').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
@@ -1270,6 +1286,7 @@ function applyDraft(o,sent,points,qc){
   fillCommon();
   if(qc){
     $('qModel').value=nodash(o.modelNo||'[CHECK]');$('qSer').value=nodash(o.serial||'[CHECK]');
+    const named=rep.photos.find(x=>x.ids);if(named){$('qModel').value=named.ids.model;$('qSer').value=named.ids.serial;rep.auto=named.ids}
     const rows=points.map(pt=>{const g=byName[pt.toLowerCase()]||{};return g.condition==='Defect'?{point:pt,condition:'Defect',remarks:photoToPicture(g.remarks,map)}:qcDefault(pt)});
     setQcRows(rows);
     $('qOver').value=rows.some(r=>r.condition==='Defect')?'Defect':'OK';$('qNote').value=photoToPicture(o.overallNote,map);
@@ -1292,7 +1309,7 @@ $('handBtn').addEventListener('click',()=>{syncType();fillCommon();
 
 function fillCommon(){
   const h=$('nHosp').value.trim(),saved=hospOf(h);
-  if(rep.type==='qc'){$('qHosp').value=h;if(!$('qDate').value)$('qDate').value=todayStr();if(!$('qCam').value)$('qCam').value=CAM_DEFAULT}
+  if(rep.type==='qc'){$('qHosp').value=h;if(!$('qDate').value)$('qDate').value=todayStr();if(!$('qCam').value)$('qCam').value=CAM_DEFAULT;fillIds()}
   else{$('eHosp').value=h;setAttOptions(saved);
     if(saved&&saved.address)useAddr(saved.address)
     else if(h)noAddr();
